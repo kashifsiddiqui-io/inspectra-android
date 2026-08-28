@@ -72,5 +72,16 @@
 	<string>Inspectra uses your photo library to attach report evidence.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Inspectra uses your location to pin a campus report.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.inspectra.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.inspectra.app</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

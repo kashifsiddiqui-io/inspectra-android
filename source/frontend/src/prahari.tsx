@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import "./prahari.css";
-import { addIssueReflection, completeIdentityVerification, createIssue, createPrivateCommunity, currentSession, enterDemoWorkspace, getMyInstitute, getProfile, getProfileByUsername, listAiMessages, listCommunityMembers, listCommunityMessages, listIssueReflections, listIssues, listProfileReflections, listMyCommunities, listStaffIssueAssignments, repostIssue, requestCommunityJoin, saveCampus, saveProfile, sendAiMessage, sendCommunityMessage, signInWithGoogle, signOut, signedEvidenceUrl, submitIssueWorkDone, subscribeToCommunityMessages, subscribeToInstitute, subscribeToIssueReflections, toggleIssueConfirmation, updateCommunityAvatar, uploadCommunityAvatar, uploadEvidence, verifyIssue, type DbAiMessage, type DbIssue, type DbIssueReflection, type DbProfile, type DbStaffIssueAssignment } from "./lib/prahari-api";
+import { addIssueReflection, completeIdentityVerification, consumeAuthUrl, createIssue, createPrivateCommunity, currentSession, enterDemoWorkspace, getMyInstitute, getProfile, getProfileByUsername, isAuthReturnUrl, listAiMessages, listCommunityMembers, listCommunityMessages, listIssueReflections, listIssues, listProfileReflections, listMyCommunities, listStaffIssueAssignments, repostIssue, requestCommunityJoin, saveCampus, saveProfile, sendAiMessage, sendCommunityMessage, signInWithGoogle, signOut, signedEvidenceUrl, submitIssueWorkDone, subscribeToCommunityMessages, subscribeToInstitute, subscribeToIssueReflections, toggleIssueConfirmation, updateCommunityAvatar, uploadCommunityAvatar, uploadEvidence, verifyIssue, type DbAiMessage, type DbIssue, type DbIssueReflection, type DbProfile, type DbStaffIssueAssignment } from "./lib/prahari-api";
 import ControlRoom from "./control-room";
+import { closeAuthBrowser, listenNativeAuthReturn } from "./capacitor-native";
 import { DEMO_AVATAR, demoAssignmentEvent, demoAssignmentFor, demoLiveIssues, demoReflectionStorageKey, isDemoLiveIssue, resetStoredDemoState } from "./demo-live";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -1059,17 +1060,27 @@ function prefersReducedMotion() {
   try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
   catch { return false; }
 }
+function shouldSkipLaunchIntro() {
+  if (prefersReducedMotion()) return true;
+  if (isAuthReturnUrl()) return true;
+  try { return window.sessionStorage.getItem("inspectra-intro-done") === "1"; }
+  catch { return false; }
+}
+function markLaunchIntroDone() {
+  try { window.sessionStorage.setItem("inspectra-intro-done", "1"); } catch { /* private mode */ }
+}
 function LaunchIntro({ onDone }: { onDone: () => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const finished = useRef(false);
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
+    markLaunchIntroDone();
     onDone();
   }, [onDone]);
   useEffect(() => {
     const video = videoRef.current;
-    const timer = window.setTimeout(finish, 6000);
+    const timer = window.setTimeout(finish, 1800);
     const markEnded = () => finish();
     video?.addEventListener("ended", markEnded);
     video?.addEventListener("error", markEnded);
@@ -1109,7 +1120,7 @@ export default function PrahariApp() {
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [introComplete, setIntroComplete] = useState(prefersReducedMotion);
+  const [introComplete, setIntroComplete] = useState(shouldSkipLaunchIntro);
   const [darkMode, setDarkMode] = useState(() => window.localStorage.getItem("clarus-theme") === "dark");
   const [userId, setUserId] = useState<string | null>(null);
   const [activeInstituteId, setActiveInstituteId] = useState<string | null>(null);
@@ -1172,7 +1183,21 @@ export default function PrahariApp() {
     };
     void refresh();
     const { data } = supabase.auth.onAuthStateChange(() => void refresh());
-    return () => { alive = false; data.subscription.unsubscribe(); };
+    if (isAuthReturnUrl()) {
+      void consumeAuthUrl(window.location.href).then((used) => {
+        if (used) window.history.replaceState({}, "", window.location.pathname);
+      }).catch(console.error);
+    }
+    const stopNativeAuth = listenNativeAuthReturn((url) => {
+      markLaunchIntroDone();
+      setIntroComplete(true);
+      void consumeAuthUrl(url).then(async (used) => {
+        if (!used) return;
+        await closeAuthBrowser();
+        await refresh();
+      }).catch(console.error);
+    });
+    return () => { alive = false; data.subscription.unsubscribe(); stopNativeAuth(); };
   }, [loadSecureData]);
 
   useEffect(() => { window.localStorage.setItem("clarus-theme", darkMode ? "dark" : "light"); }, [darkMode]);

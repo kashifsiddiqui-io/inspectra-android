@@ -1,4 +1,6 @@
+import { Capacitor } from "@capacitor/core";
 import type { Session } from "@supabase/supabase-js";
+import { openAuthBrowser } from "../capacitor-native";
 import { supabase } from "./supabase";
 
 export type LocationVisibility = "public" | "connections" | "hidden";
@@ -14,10 +16,48 @@ export const DEMO_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111";
 
 function fail(error: { message: string } | null) { if (error) throw new Error(error.message); }
 
+export const NATIVE_AUTH_CALLBACK = "com.inspectra.app://auth/callback";
+
+export function authRedirectUrl() {
+  if (Capacitor.isNativePlatform()) return NATIVE_AUTH_CALLBACK;
+  const configured = String(import.meta.env.VITE_PUBLIC_APP_URL || "").replace(/\/$/, "");
+  return configured || window.location.origin;
+}
+
+export function isAuthReturnUrl(href = window.location.href) {
+  return /(?:[?&#])(?:code|access_token|refresh_token|error)=/.test(href);
+}
+
+export async function consumeAuthUrl(rawUrl: string) {
+  let parsed: URL;
+  try { parsed = new URL(rawUrl); }
+  catch { parsed = new URL(rawUrl.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "https://")); }
+  const fromHash = new URLSearchParams(parsed.hash.replace(/^#/, ""));
+  const code = parsed.searchParams.get("code") || fromHash.get("code");
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    fail(error);
+    return true;
+  }
+  const access_token = fromHash.get("access_token") || parsed.searchParams.get("access_token");
+  const refresh_token = fromHash.get("refresh_token") || parsed.searchParams.get("refresh_token");
+  if (access_token && refresh_token) {
+    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+    fail(error);
+    return true;
+  }
+  return false;
+}
+
 export async function currentSession(): Promise<Session | null> { const { data, error } = await supabase.auth.getSession(); fail(error); return data.session; }
 export async function signInWithGoogle() {
-  const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+  try { window.sessionStorage.setItem("inspectra-intro-done", "1"); } catch { /* private mode */ }
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: Capacitor.isNativePlatform() },
+  });
   fail(error);
+  if (Capacitor.isNativePlatform() && data.url) await openAuthBrowser(data.url);
 }
 export async function signOut() { const { error } = await supabase.auth.signOut(); fail(error); }
 
