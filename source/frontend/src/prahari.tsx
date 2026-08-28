@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./prahari.css";
 import { addIssueReflection, completeIdentityVerification, createIssue, createPrivateCommunity, currentSession, enterDemoWorkspace, getMyInstitute, getProfile, getProfileByUsername, listAiMessages, listCommunityMembers, listCommunityMessages, listIssueReflections, listIssues, listProfileReflections, listMyCommunities, listStaffIssueAssignments, repostIssue, requestCommunityJoin, saveCampus, saveProfile, sendAiMessage, sendCommunityMessage, signInWithGoogle, signOut, signedEvidenceUrl, submitIssueWorkDone, subscribeToCommunityMessages, subscribeToInstitute, subscribeToIssueReflections, toggleIssueConfirmation, updateCommunityAvatar, uploadCommunityAvatar, uploadEvidence, verifyIssue, type DbAiMessage, type DbIssue, type DbIssueReflection, type DbProfile, type DbStaffIssueAssignment } from "./lib/prahari-api";
 import ControlRoom from "./control-room";
-import { DEMO_AVATAR, demoAssignmentEvent, demoAssignmentFor, demoLiveIssues, demoReflectionStorageKey, isDemoLiveIssue, matchDemoStaff, resetStoredDemoState, saveDemoAssignment } from "./demo-live";
+import { DEMO_AVATAR, demoAssignmentEvent, demoAssignmentFor, demoLiveIssues, demoReflectionStorageKey, isDemoLiveIssue, resetStoredDemoState } from "./demo-live";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 function publicAppOrigin() {
@@ -254,38 +254,34 @@ function assignmentStaff(assignment: DbStaffIssueAssignment) { return Array.isAr
 function assignmentStatusLabel(status: DbStaffIssueAssignment["status"]) { return status === "in_progress" ? "In progress" : status === "fixed" ? "Marked fixed" : "Assigned"; }
 function OfficialAssignmentCard({ assignment, open }: { assignment: DbStaffIssueAssignment; open: () => void }) {
   const staff = assignmentStaff(assignment);
-  return <button className="p-official-assignment" type="button" onClick={open} aria-label="Open official staff assignment">
-    <span className="p-assignment-icon"><Icon name="shield"/></span><div><small>OFFICIAL STAFF ASSIGNED</small><strong>{staff?.display_name || staff?.username || "Verified staff"}</strong><p>{assignmentStatusLabel(assignment.status)} · {assignment.assignment_note || "A verified repair update is in progress."}</p></div><span className="p-assignment-status">{assignmentStatusLabel(assignment.status)}</span>
+  const name = staff?.display_name || staff?.username || "Verified staff";
+  const phone = assignment.public_contact_phone;
+  return <button className="p-official-assignment" type="button" onClick={open} aria-label="Open staff assignment">
+    <span className="p-assignment-icon"><Icon name="shield"/></span>
+    <div>
+      <small>STAFF ASSIGNED</small>
+      <strong>{name}</strong>
+      {phone ? <p>{phone}</p> : <p>{assignmentStatusLabel(assignment.status)}</p>}
+    </div>
   </button>;
 }
 
-function IssueCard({ issue, assignment, open, confirm, attachImage }: { issue: Issue; assignment?: DbStaffIssueAssignment; open: () => void; confirm: () => void; attachImage?: (file: File) => void }) {
+function IssueCard({ issue, assignment, open, confirm, attachImage }: { issue: Issue; assignment?: DbStaffIssueAssignment; open: (issue: Issue) => void; confirm: () => void; attachImage?: (file: File) => void }) {
   const [confirming, setConfirming] = useState(false);
-  const [staffQuery, setStaffQuery] = useState("");
   const handleConfirm = () => {
     setConfirming(true);
     window.setTimeout(() => setConfirming(false), 700);
     confirm();
   };
-  const assignDemo = () => {
-    const staff = matchDemoStaff(staffQuery);
-    if (!staff) { alert("No staff member matched that name or phone number."); return; }
-    saveDemoAssignment({ issueId: issue.id, staffId: staff.id, staffName: staff.name, staffPhone: staff.phone });
-    setStaffQuery("");
-  };
   return <article className={"p-issue-card" + (issue.reporterIsStaff ? " official-staff" : "")}>
-    <button className="p-issue-main" type="button" onClick={open} aria-label={"Open " + issue.title}>
+    <button className="p-issue-main" type="button" onClick={() => open(issue)} aria-label={"Open " + issue.title}>
       <div className="p-card-meta"><PriorityChip priority={issue.priority}/><span>{issue.createdAt}</span></div>
       <div className="p-post-identity">{issue.reporterImage ? <Avatar username={issue.reporterUsername || "member"} image={issue.reporterImage}/> : null}<span>{issue.instituteName || institute}</span><b>@{issue.reporterUsername || "verified_member"}</b>{issue.reporterIsStaff && <em className="p-official-staff-badge">Official staff</em>}</div>
       <h3>{issue.title}</h3><p>{issue.description}</p><Visual issue={issue}/>
       <div className="p-location-row"><span><Icon name="pin"/>{issue.location}</span><StatusChip status={issue.status}/></div>
     </button>
-    {assignment && <OfficialAssignmentCard assignment={assignment} open={open}/>}
-    {isDemoLiveIssue(issue.id) && !assignment && <div className="p-demo-assign">
-      <input value={staffQuery} onChange={(event) => setStaffQuery(event.target.value)} placeholder="Enter staff phone or name"/>
-      <button type="button" onClick={assignDemo}>Assign</button>
-    </div>}
-    <div className="p-card-actions"><button className={issue.confirmed ? "is-confirmed" : ""} type="button" onClick={handleConfirm} aria-live="polite"><Icon name="check"/>{confirming ? <img className="p-confirm-report-icon" src="/assets/inspectra-report-issue.svg" alt=""/> : issue.confirmed ? "Confirmed" : "Confirm"}<b>{issue.confirms}</b></button><button type="button" onClick={open}><Icon name="comment"/>Updates<b>{issue.comments}</b></button>{attachImage && <label className="p-card-image-upload"><Icon name="camera"/>Add photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) attachImage(file); }}/></label>}</div>
+    {assignment && <OfficialAssignmentCard assignment={assignment} open={() => open(issue)}/>}
+    <div className="p-card-actions"><button className={issue.confirmed ? "is-confirmed" : ""} type="button" onClick={handleConfirm} aria-live="polite"><Icon name="check"/>{confirming ? <img className="p-confirm-report-icon" src="/assets/inspectra-report-issue.svg" alt=""/> : issue.confirmed ? "Confirmed" : "Confirm"}<b>{issue.confirms}</b></button><button type="button" onClick={() => open(issue)}><Icon name="comment"/>Updates<b>{issue.comments}</b></button>{attachImage && <label className="p-card-image-upload"><Icon name="camera"/>Add photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) attachImage(file); }}/></label>}</div>
   </article>;
 }
 
