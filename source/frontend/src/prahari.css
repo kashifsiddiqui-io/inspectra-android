@@ -375,8 +375,9 @@
 .p-campus-picker a { color: var(--p-forest); font-size: 11px; font-weight: 900; text-align: center; }
 
 /* Every issue starts with the reporter's verified institute and public username. */
-.p-post-identity { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--p-forest); font-size: 10px; font-weight: 900; }
-.p-post-identity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.p-post-identity b { flex: 0 0 auto; color: var(--p-charcoal); font-size: 10px; }
+.p-post-identity { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--p-forest); font-size: 10px; font-weight: 900; }
+.p-post-identity .p-avatar { width: 28px; height: 28px; border-width: 1px; }
+.p-post-identity span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.p-post-identity b { margin-left: auto; flex: 0 0 auto; color: var(--p-charcoal); font-size: 10px; }
 
 /* Profile order: person name, public username, then verified institute identity. */
 .p-profile-institute { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 9px; border: 1px solid rgba(63, 63, 63, .14); border-radius: 12px; background: rgba(180, 205, 147, .28); }

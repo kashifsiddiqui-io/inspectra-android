@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./prahari.css";
 import { addIssueReflection, completeIdentityVerification, createIssue, createPrivateCommunity, currentSession, enterDemoWorkspace, getMyInstitute, getProfile, getProfileByUsername, listAiMessages, listCommunityMembers, listCommunityMessages, listIssueReflections, listIssues, listProfileReflections, listMyCommunities, listStaffIssueAssignments, repostIssue, requestCommunityJoin, saveCampus, saveProfile, sendAiMessage, sendCommunityMessage, signInWithGoogle, signOut, signedEvidenceUrl, submitIssueWorkDone, subscribeToCommunityMessages, subscribeToInstitute, subscribeToIssueReflections, toggleIssueConfirmation, updateCommunityAvatar, uploadCommunityAvatar, uploadEvidence, verifyIssue, type DbAiMessage, type DbIssue, type DbIssueReflection, type DbProfile, type DbStaffIssueAssignment } from "./lib/prahari-api";
 import ControlRoom from "./control-room";
-import { demoAssignmentEvent, demoAssignmentFor, demoLiveIssues, demoReflectionStorageKey, isDemoLiveIssue, matchDemoStaff, resetStoredDemoState, saveDemoAssignment } from "./demo-live";
+import { DEMO_AVATAR, demoAssignmentEvent, demoAssignmentFor, demoLiveIssues, demoReflectionStorageKey, isDemoLiveIssue, matchDemoStaff, resetStoredDemoState, saveDemoAssignment } from "./demo-live";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 function publicAppOrigin() {
@@ -276,7 +276,7 @@ function IssueCard({ issue, assignment, open, confirm, attachImage }: { issue: I
   return <article className={"p-issue-card" + (issue.reporterIsStaff ? " official-staff" : "")}>
     <button className="p-issue-main" type="button" onClick={open} aria-label={"Open " + issue.title}>
       <div className="p-card-meta"><PriorityChip priority={issue.priority}/><span>{issue.createdAt}</span></div>
-      <div className="p-post-identity"><span>{issue.instituteName || institute}</span><b>@{issue.reporterUsername || "verified_member"}</b>{issue.reporterIsStaff && <em className="p-official-staff-badge">Official staff</em>}</div>
+      <div className="p-post-identity">{issue.reporterImage ? <Avatar username={issue.reporterUsername || "member"} image={issue.reporterImage}/> : null}<span>{issue.instituteName || institute}</span><b>@{issue.reporterUsername || "verified_member"}</b>{issue.reporterIsStaff && <em className="p-official-staff-badge">Official staff</em>}</div>
       <h3>{issue.title}</h3><p>{issue.description}</p><Visual issue={issue}/>
       <div className="p-location-row"><span><Icon name="pin"/>{issue.location}</span><StatusChip status={issue.status}/></div>
     </button>
@@ -549,7 +549,7 @@ function LiveIssues({ issues, assignments, open, confirm, report, username, imag
     return issue.status !== "Resolved" && liveUntil > Date.now();
   });
   const demoIssues: Issue[] = demoLiveIssues.map((item, index) => ({
-    id: item.id, title: item.title, description: item.description, category: item.category, priority: item.priority, status: demoAssignmentFor(item.id) ? "Assigned" : "Reported", location: item.location, createdAt: item.createdAt, confirms: sampleConfirmedById[item.id] ? item.confirms + 1 : item.confirms, comments: item.comments + demoReflections.filter((reflection) => reflection.issue_id === item.id).length, confirmed: Boolean(sampleConfirmedById[item.id]), tone: index % 2 ? "cream" : "sage", instituteName, reporterUsername: item.reporterUsername, reporterDisplayName: item.reporterName, photo: item.id === "demo-live-1" && sampleImage ? sampleImage : item.photo
+    id: item.id, title: item.title, description: item.description, category: item.category, priority: item.priority, status: demoAssignmentFor(item.id) ? "Assigned" : "Reported", location: item.location, createdAt: item.createdAt, confirms: sampleConfirmedById[item.id] ? item.confirms + 1 : item.confirms, comments: item.comments + demoReflections.filter((reflection) => reflection.issue_id === item.id).length, confirmed: Boolean(sampleConfirmedById[item.id]), tone: index % 2 ? "cream" : "sage", instituteName, reporterUsername: item.reporterUsername, reporterDisplayName: item.reporterName, reporterImage: DEMO_AVATAR, photo: item.id === "demo-live-1" && sampleImage ? sampleImage : item.photo
   }));
   const assignmentsByIssue = new Map(assignments.map((assignment) => [assignment.issue_id, assignment]));
   const visibleIssues = [...demoIssues, ...display.filter((issue) => !isDemoLiveIssue(issue.id))];
@@ -947,8 +947,8 @@ function IssueDetail({ issue, assignment, username, image, role, back, confirm, 
   const verified = issue.status === "Resolved" || Boolean(issue.verifiedAt);
 
   const sampleReflections = useCallback((): DbIssueReflection[] => [
-    { id: "sample-reflection-1", issue_id: issue.id, author_id: "sample-member", body: "I also noticed that this section becomes very dark after sunset.", is_official: false, comment_kind: "reflection", media_paths: [], created_at: new Date(Date.now() - 12 * 60 * 1000).toISOString(), profiles: { username: "meera_updates", display_name: "Meera S.", avatar_path: null } },
-    { id: "sample-reflection-2", issue_id: issue.id, author_id: "sample-staff", body: "Facilities team has received the update and will share proof after the lighting check.", is_official: true, comment_kind: "reflection", media_paths: [], created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString(), profiles: { username: "campus_facilities", display_name: "Campus facilities", avatar_path: null } }
+    { id: "sample-reflection-1", issue_id: issue.id, author_id: "sample-member", body: "I also noticed that this section becomes very dark after sunset.", is_official: false, comment_kind: "reflection", media_paths: [], created_at: new Date(Date.now() - 12 * 60 * 1000).toISOString(), author_avatar_url: DEMO_AVATAR, profiles: { username: "meera_updates", display_name: "Meera S.", avatar_path: null } },
+    { id: "sample-reflection-2", issue_id: issue.id, author_id: "sample-staff", body: "Facilities team has received the update and will share proof after the lighting check.", is_official: true, comment_kind: "reflection", media_paths: [], created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString(), author_avatar_url: DEMO_AVATAR, profiles: { username: "campus_facilities", display_name: "Campus facilities", avatar_path: null } }
   ], [issue.id]);
 
   const refreshReflections = useCallback(async () => {
@@ -987,7 +987,7 @@ function IssueDetail({ issue, assignment, username, image, role, back, confirm, 
     setSendingReflection(true); setReflectionError("");
     try {
       if (isSample) {
-        const savedDemoReflection: DbIssueReflection = { id: `sample-${Date.now()}`, issue_id: issue.id, issue_title: issue.title, author_id: "me", body: body || "Shared a photo update", is_official: false, comment_kind: "reflection", media_paths: [], media_urls: reflectionPreview ? [reflectionPreview] : [], created_at: new Date().toISOString(), author_avatar_url: image, profiles: { username, display_name: username, avatar_path: null } };
+        const savedDemoReflection: DbIssueReflection = { id: `sample-${Date.now()}`, issue_id: issue.id, issue_title: issue.title, author_id: "me", body: body || "Shared a photo update", is_official: false, comment_kind: "reflection", media_paths: [], media_urls: reflectionPreview ? [reflectionPreview] : [], created_at: new Date().toISOString(), author_avatar_url: image || DEMO_AVATAR, profiles: { username, display_name: username, avatar_path: null } };
         const nextDemoReflections = [...demoReflections, savedDemoReflection];
         onDemoReflectionsChange(nextDemoReflections);
         setReflections([...sampleReflections(), ...nextDemoReflections.filter((reflection) => reflection.issue_id === issue.id)]);
