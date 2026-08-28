@@ -1,4 +1,6 @@
 export const DEMO_AVATAR = "/assets/inspectra-demo-avatar.png";
+
+export const DEMO_STAFF = [
   { id: "staff-001", name: "Rahul Patil", phone: "9876543210" },
   { id: "staff-002", name: "Priya Kulkarni", phone: "9876543211" },
   { id: "staff-003", name: "Arjun Deshmukh", phone: "9876543212" },
