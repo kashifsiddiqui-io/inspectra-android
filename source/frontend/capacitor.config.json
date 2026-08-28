@@ -1,0 +1,21 @@
+{
+  "appId": "com.inspectra.app",
+  "appName": "Inspectra",
+  "webDir": "dist",
+  "backgroundColor": "#07110b",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "backgroundColor": "#07110b",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#07110b"
+    }
+  }
+}

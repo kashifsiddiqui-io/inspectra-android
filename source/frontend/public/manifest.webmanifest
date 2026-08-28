@@ -1,0 +1,21 @@
+{
+  "name": "Inspectra",
+  "short_name": "Inspectra",
+  "description": "Smart monitoring and inspection for verified campus stakeholders.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07110b",
+  "theme_color": "#07110b",
+  "icons": [
+    {
+      "src": "./assets/inspectra-app-icon.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "./assets/inspectra-app-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
